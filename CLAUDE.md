@@ -23,13 +23,13 @@ for DB rows, an `onError` sink, email alerts, `requestLogger()` middleware. Used
 - File names or line format (text / `ndjson`) → `_drain()`
 - Shape passed to `onError` → `_notifySink()` (keep both `sessionId` and `referenceId`)
 - Alert email content → `_sendAlert()`
-- Request log lines / status-to-level → `requestLogger()`
+- Request log lines / status-to-level → `requestLogger()` (its `←` line passes `always` to `_write()`: on the console whatever `consoleLevel` says — xeplr-monitor counts requests from it; keep the format `← METHOD url status Nms`)
 - Retention → `purge()` (only `<appName>-*.log` / `<appName>.*.log`, by mtime) and `_schedulePurge()` (hourly)
 - New logger method → the object returned by `createLogger()`
 
 ## Rules and traps
 - State is module-global: one config per process; every `createLogger()` shares it.
-- The level gate must stay the first thing in `_write()` — no string building before it. `trace()` must stay a straight call when debug is off.
+- The level gate must stay the first thing in `_write()` — no string building before it. Its one bypass is `always` (the request `←` line); do not use it for anything else. `trace()` must stay a straight call when debug is off.
 - A log call must never throw: per-call mistakes degrade to console (`_warnOnce`); only `createLogger()` throws for bad config (`to:'db'` without referenceId, unknown `to`).
 - Never invent a referenceId in `requestLogger()` — no id means `null`.
 - `referenceId` is part of a file name: always go through `_safeRef()`.
@@ -38,4 +38,4 @@ for DB rows, an `onError` sink, email alerts, `requestLogger()` middleware. Used
 - `fatalThreshold` is accepted but unused (kept for old callers).
 
 ## Test
-- No test script and no `test/` directory; CI prints "No test script". Verify by hand with a scratch script that calls `configure()` + `createLogger()` and awaits `flush()`.
+- `npm test` (`node --test test/*.test.js`). `test/requestLogger.test.js` — a real HTTP server in a child process, production as `createApp` sets it: the `←` line on stdout for 2xx/4xx/5xx, the `→` line and other info lines not; development prints all. Anything else: a scratch script that calls `configure()` + `createLogger()` and awaits `flush()`.

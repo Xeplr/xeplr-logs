@@ -23,5 +23,8 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
 }

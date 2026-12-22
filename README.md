@@ -48,7 +48,7 @@ process.on('SIGTERM', async function () {
 |---|---|
 | `configure(config)` | Merge settings into the module's config. Call again at runtime to change a level — no restart. |
 | `createLogger(referenceIdOrOptions)` | A logger bound to one unit of work: `createLogger('jobs')` or `createLogger({ referenceId, to })`. |
-| `requestLogger()` | Express middleware: sets `req.referenceId`, `req.sessionId`, `req.log`, and logs `→ METHOD url` / `← METHOD url status ms`. The `←` line is **always** on the console, whatever `consoleLevel` says (see below). |
+| `requestLogger()` | Express middleware: sets `req.referenceId`, `req.sessionId`, `req.log`, and logs `→ METHOD url #n` / `← METHOD url status ms #n` (`n` = the request's number in this process, the same on both lines). Both lines are **always** on the console, whatever `consoleLevel` says (see below). |
 | `purge(retentionDays?)` | Delete this app's `.log` files last written more than N days ago. Resolves to the number deleted. |
 | `flush()` | Write everything buffered now. Resolves when done. |
 | `destroy()` | Stop the flush and purge timers, then `flush()`. Await it on shutdown. |
@@ -92,7 +92,7 @@ process.on('SIGTERM', async function () {
 
 Every line goes to the **console** if its level is at or above `consoleLevel` — level `error` and above via `console.error`, the rest via `console.log`. The console is written immediately, never buffered.
 
-**One exception: the line for a finished request** (`← GET /orders/42 200 12ms`, from `requestLogger()`) is always on the console, at its own level, even in production where `consoleLevel` is `important`. It is what a monitor counts requests from — xeplr-monitor reads it from each service's journal for requests per address, failures and response times — and without it every successful request was invisible there. It is one line per request; the `→` line on the way in stays behind `consoleLevel`, so production writes one line per request, not two.
+**One exception: a request's two lines** (`→ GET /orders/42 #7` on the way in, `← GET /orders/42 200 12ms #7` when it finishes, from `requestLogger()`) are always on the console, even in production where `consoleLevel` is `important`. A monitor reads them from each service's journal: the `←` lines give requests per address, failures and response times; a `→` with no `←` of the same number is a request still running — the one holding the CPU, or stuck — which a finished-only line can never show. Two lines per request in production, by choice.
 
 A line goes to the **store** if its level is at or above `storeLevel`, to the destination chosen like this:
 
@@ -155,7 +155,7 @@ None. The package owns no database — `to: 'db'` calls the `store` function you
 | The console gets every line (above `consoleLevel`) **immediately**; only the store is buffered. | A process that dies with lines pending loses them — and those are the lines explaining why. Printed first, they are already with whatever captures stdout. |
 | The level check is the first thing a log call does; formatting waits for flush time. | A disabled `log.debug` costs one integer comparison. The buffer holds raw fields, not finished strings. |
 | File and db writes are batched (`flushMs` / `maxBatch`). | Fewer syscalls and context switches on small machines; for a database, one insert instead of one round trip per line. |
-| The `←` line of every finished request is on the console, whatever `consoleLevel` says; nothing else bypasses the level. | A monitor counts requests from it (xeplr-monitor); in production, successful requests were otherwise never in the journal. One line, not two: `→` stays behind the level. |
+| A request's `→` and `←` lines are on the console, whatever `consoleLevel` says, numbered `#n` so they pair; nothing else bypasses the level. | A monitor counts requests from `←` (xeplr-monitor) and lists the ones still running from a `→` with no `←` (decided 2026-12-22, after a board run held BI's CPU and nothing said which request). |
 | No `referenceId` means no `referenceId`. `requestLogger` never invents one. | An unkeyed line must not look like a keyed one — that distinction is what every storage decision is based on. |
 | `defaultTo` is `app`, not `session`. | Existing call sites pass a category (`createLogger('jobs')`), not a run id. A session file for a category would grow forever and `purge()` (by mtime) could never reclaim it. Ask for `to: 'session'` with a real run id. |
 | A `referenceId` is sanitised before it becomes a file name (`[^A-Za-z0-9._-]` → `_`, runs of dots → `_`, max 120 chars). | Ids come from callers this package does not control; `/` or `..` would write outside `logDir`. |

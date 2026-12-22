@@ -1,6 +1,7 @@
 // requestLogger in production: the "← METHOD url status ms" line for a
 // finished request is ALWAYS on the console (a monitor counts requests from
-// it), the "→" line on the way in and ordinary info lines are not. A real
+// it), and so is the "→" line on the way in, both carrying the request's
+// number so the two pair up; ordinary info lines are not. A real
 // HTTP server in a real child process, production as createApp sets it (isDev
 // false from NODE_ENV); its stdout is
 // what journald would keep.
@@ -42,12 +43,19 @@ function run(env) {
   });
 }
 
-test('production: one line per finished request, 2xx included; the way-in line and info lines stay quiet', async function() {
+test('production: both lines of every request, numbered so they pair; info lines stay quiet', async function() {
   var out = await run({ NODE_ENV: 'production' });
-  assert.match(out, /\[INFO\] ← GET \/orders\/42\?token=x 200 \d+ms/, 'a 2xx request is on the console');
-  assert.match(out, /← GET \/missing\/7 404 \d+ms/);
-  assert.match(out, /\[ERROR\] ← GET \/boom 500 \d+ms/);
-  assert.doesNotMatch(out, /→ GET/, 'the line on the way in is behind the level');
+  assert.match(out, /\[INFO\] ← GET \/orders\/42\?token=x 200 \d+ms #\d+/, 'a 2xx request is on the console');
+  assert.match(out, /← GET \/missing\/7 404 \d+ms #\d+/);
+  assert.match(out, /\[ERROR\] ← GET \/boom 500 \d+ms #\d+/);
+  // Each way-in line carries the number its finished line carries.
+  [['\\/orders\\/42\\?token=x', '200'], ['\\/missing\\/7', '404'], ['\\/boom', '500']].forEach(function(r) {
+    var into = new RegExp('→ GET ' + r[0] + ' #(\\d+)').exec(out);
+    assert.ok(into, 'the way-in line is on the console: ' + r[0]);
+    assert.match(out, new RegExp('← GET ' + r[0] + ' ' + r[1] + ' \\d+ms #' + into[1] + '\\b'), 'the same number on its finished line');
+  });
+  var numbers = (out.match(/→ GET \S+ #(\d+)/g) || []).map(function(l) { return l.split('#')[1]; });
+  assert.strictEqual(new Set(numbers).size, 3, 'each request its own number');
   assert.doesNotMatch(out, /an ordinary info line/, 'other info lines are behind the level');
 });
 

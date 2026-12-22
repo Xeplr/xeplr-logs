@@ -48,7 +48,7 @@ process.on('SIGTERM', async function () {
 |---|---|
 | `configure(config)` | Merge settings into the module's config. Call again at runtime to change a level — no restart. |
 | `createLogger(referenceIdOrOptions)` | A logger bound to one unit of work: `createLogger('jobs')` or `createLogger({ referenceId, to })`. |
-| `requestLogger()` | Express middleware: sets `req.referenceId`, `req.sessionId`, `req.log`, and logs `→ METHOD url #n` / `← METHOD url status ms #n` (`n` = the request's number in this process, the same on both lines). Both lines are **always** on the console, whatever `consoleLevel` says (see below). |
+| `requestLogger()` | Express middleware: sets `req.referenceId`, `req.sessionId`, `req.log`, and logs `→ METHOD url #n` / `← METHOD url status ms #n` (`n` = the request's number in this process, the same on both lines). A response that becomes a server-sent event stream (`text/event-stream`, a page's live channel) also writes `⇢ METHOD url #n stream` once, the first time it sends, so a monitor shows it as an open stream rather than a request stuck for half an hour. Both lines are **always** on the console, whatever `consoleLevel` says (see below). |
 | `purge(retentionDays?)` | Delete this app's `.log` files last written more than N days ago. Resolves to the number deleted. |
 | `flush()` | Write everything buffered now. Resolves when done. |
 | `destroy()` | Stop the flush and purge timers, then `flush()`. Await it on shutdown. |

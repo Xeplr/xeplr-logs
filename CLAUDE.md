@@ -23,7 +23,7 @@ for DB rows, an `onError` sink, email alerts, `requestLogger()` middleware. Used
 - File names or line format (text / `ndjson`) → `_drain()`
 - Shape passed to `onError` → `_notifySink()` (keep both `sessionId` and `referenceId`)
 - Alert email content → `_sendAlert()`
-- Request log lines / status-to-level → `requestLogger()` (its `→` and `←` lines pass `always` to `_write()`: on the console whatever `consoleLevel` says — xeplr-monitor counts requests from `←` and lists running ones from unpaired `→`; keep the formats `→ METHOD url #n` / `← METHOD url status Nms #n`, `n` from `_requestNo`)
+- Request log lines / status-to-level → `requestLogger()` (its `→` and `←` lines pass `always` to `_write()`: on the console whatever `consoleLevel` says — xeplr-monitor counts requests from `←` and lists running ones from unpaired `→`; keep the formats `→ METHOD url #n` / `⇢ METHOD url #n stream` (once, first write/flushHeaders of a `text/event-stream`) / `← METHOD url status Nms #n`, `n` from `_requestNo`)
 - Retention → `purge()` (only `<appName>-*.log` / `<appName>.*.log`, by mtime) and `_schedulePurge()` (hourly)
 - New logger method → the object returned by `createLogger()`
 
